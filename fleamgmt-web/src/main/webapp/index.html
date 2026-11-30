@@ -106,8 +106,9 @@
 			#menu-tab-content .menu-tab-pane > iframe {
 				display: block;
 				width: 100%;
-				height: calc(100vh - 135px);
-				min-height: 480px;
+				/* 仅作 JS 自适应前的兜底，实际高度由 menu.js 按面板实际位置计算 */
+				height: calc(100vh - 90px);
+				min-height: 200px;
 				border: 0;
 			}
 
@@ -163,8 +164,8 @@
 					display: none;
 				}
 				#menu-tab-content .menu-tab-pane > iframe {
-					height: calc(100vh - 135px);
-					min-height: 420px;
+					height: calc(100vh - 90px);
+					min-height: 200px;
 				}
 				/* 侧边栏展开时的全屏遮罩：低于 navbar(1000) 与展开的 sidebar，高于内容区（含 iframe） */
 				#menu-mask {
@@ -217,8 +218,8 @@
 					display: none;
 				}
 				#menu-tab-content .menu-tab-pane > iframe {
-					height: calc(100vh - 115px);
-					min-height: 420px;
+					height: calc(100vh - 90px);
+					min-height: 200px;
 				}
 			}
 		</style>
@@ -417,14 +418,6 @@
 		<script src="../resources/scripts/base/config.js"></script>
 		<script src="../resources/plugins/huazie/1.0.0/huazie.src.js"></script>
 		<script src="../resources/plugins/seajs/2.3.0/sea.js" ></script>
-		<script type="text/javascript">
-			// SeaJS 模块 URL 追加时间戳，破浏览器启发式缓存（Tomcat 对 resources 无 Cache-Control，改 JS 后浏览器可能不发请求）
-			seajs.config({
-				map: [
-					[/^(.*\/resources\/scripts\/.*\.js)$/i, "$1?v=" + new Date().getTime()]
-				]
-			});
-		</script>
 		<script src="../resources/scripts/base/comm.js"></script>
 		
 		<!-- ace scripts -->
