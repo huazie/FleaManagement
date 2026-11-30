@@ -170,6 +170,33 @@ define(function (require, exports, module) {
     }
 
     /**
+     * 自适应计算菜单 iframe 高度，铺满标签栏以下的剩余视口。
+     * <p> 不再写死 calc(100vh - 135px)：该值按“导航栏 + 面包屑条 + 标签栏”估算，
+     * 而面包屑条在标签页模式下已被隐藏，写死会导致底部空出一截。 </p>
+     */
+    function fitMenuHeight($ctx, inParent) {
+        var $panes = $ctx.find("#menu-tab-content .menu-tab-pane");
+        if ($panes.length === 0) {
+            return;
+        }
+        var $active = $panes.filter(".active");
+        var $iframe = ($active.length > 0 ? $active : $panes.first()).find("> iframe");
+        if ($iframe.length === 0) {
+            return;
+        }
+        var top = 0;
+        if ($iframe[0].getBoundingClientRect) {
+            top = $iframe[0].getBoundingClientRect().top;
+        }
+        var win = inParent ? parent.window : window;
+        var height = win.innerHeight - top;
+        if (height < 200) {
+            height = 200;
+        }
+        $panes.find("> iframe").css("height", height + "px");
+    }
+
+    /**
      * 展示菜单的路径（标签页模式下仅同步菜单数据，不再渲染面包屑文本）
      */
     exports.showMenuPath = function (menu) {
@@ -285,6 +312,9 @@ define(function (require, exports, module) {
                 window.currentMenu = menu;
             }
         }
+
+        // 面板显示后按实际位置重新计算高度，铺满底部
+        fitMenuHeight($ctx, inParent);
     }
 
     /**
@@ -293,6 +323,12 @@ define(function (require, exports, module) {
     function bindTabEvents($ctx, inParent) {
 
         var $list = $ctx.find("#menu-tab-list");
+
+        // 视口尺寸变化时重新计算 iframe 高度（如浏览器窗口缩放、标签换行等）
+        var win = inParent ? parent.window : window;
+        $(win).on("resize.menuHeight", function () {
+            fitMenuHeight($ctx, inParent);
+        });
 
         // 点击标签标题：激活对应标签
         $list.on("click", "> li > a", function () {
