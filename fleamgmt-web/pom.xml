@@ -12,6 +12,12 @@
     <artifactId>fleamgmt-web</artifactId>
     <packaging>war</packaging>
 
+    <properties>
+        <!-- 构建版本号（静态资源缓存版本），格式如 20261128153045 -->
+        <maven.build.timestamp.format>yyyyMMddHHmmss</maven.build.timestamp.format>
+        <static.resource.version>${maven.build.timestamp}</static.resource.version>
+    </properties>
+
     <build>
         <plugins>
             <plugin>
@@ -20,6 +26,86 @@
                 <configuration>
                     <skipTests>true</skipTests>
                 </configuration>
+            </plugin>
+
+            <!-- 使用版本化后的目录打包，保证 war 包内同样是带版本号的 HTML。
+                 声明需在 antrun 之前：同一 package 阶段按声明顺序执行，先组装产物再同步部署目录 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.2.1</version>
+                <configuration>
+                    <warSourceDirectory>${project.build.directory}/generated-webapp</warSourceDirectory>
+                </configuration>
+            </plugin>
+
+            <!--
+                构建期静态资源版本化：
+                1. 将 src/main/webapp 复制到 target/generated-webapp；
+                2. 为 HTML 中 js/css/图片/字体引用追加 ?v=构建版本号；
+                3. 在 sea.js 后注入 SeaJS map，使所有模块（含相对依赖）都带上版本号。
+                HTML 本身保持 no-cache（见 NoCacheFilter），带版本号的资源启用长缓存。
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <version>1.8</version>
+                <executions>
+                    <execution>
+                        <id>static-resource-version</id>
+                        <phase>prepare-package</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <delete dir="${project.build.directory}/generated-webapp"/>
+                                <copy todir="${project.build.directory}/generated-webapp">
+                                    <fileset dir="${project.basedir}/src/main/webapp"/>
+                                </copy>
+
+                                <!-- 在 sea.js 之后注入 SeaJS 版本映射（先注入，避免 sea.js 的 src 已被追加版本参数） -->
+                                <replaceregexp byline="false" flags="gi" encoding="UTF-8">
+                                    <regexp pattern="(&lt;script\s+src=&quot;((?:\.{0,2}[\\/])*resources[\\/]plugins[\\/]seajs[\\/]2\.3\.0[\\/]sea\.js)&quot;\s*&gt;\s*&lt;/script&gt;)"/>
+                                    <substitution expression="\1&lt;script&gt;seajs.config({map:[function(u){return u.indexOf('/resources/scripts/')&gt;-1&amp;&amp;u.indexOf('?')&lt;0?u+'?v=__BUILD_ID__':u;}]});&lt;/script&gt;"/>
+                                    <fileset dir="${project.build.directory}/generated-webapp" includes="**/*.html"/>
+                                </replaceregexp>
+
+                                <!-- 为 HTML 中的静态资源引用追加版本参数 -->
+                                <replaceregexp byline="false" flags="gi" encoding="UTF-8">
+                                    <regexp pattern="((?:src|href)\s*=\s*[&quot;'])((?:\.{0,2}[\\/])*resources[\\/][^&quot;'\s?&gt;]+\.(?:css|js|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot))([&quot;'])"/>
+                                    <substitution expression="\1\2?v=__BUILD_ID__\3"/>
+                                    <fileset dir="${project.build.directory}/generated-webapp" includes="**/*.html"/>
+                                </replaceregexp>
+
+                                <!-- 占位符替换为实际构建版本号 -->
+                                <replace token="__BUILD_ID__" value="${static.resource.version}" encoding="UTF-8">
+                                    <fileset dir="${project.build.directory}/generated-webapp" includes="**/*.html"/>
+                                </replace>
+                            </target>
+                        </configuration>
+                    </execution>
+
+                    <!--
+                        构建完成后把产物同步到独立部署目录（docBase 指向该目录），
+                        构建过程（删除重建 target）不再波及运行中的应用，仅末尾几秒逐文件覆盖；
+                        旧版本资源保留在部署目录中，浏览器缓存的旧 HTML 引用旧版本号仍可加载。
+                    -->
+                    <execution>
+                        <id>sync-deploy</id>
+                        <phase>package</phase>
+                        <goals>
+                            <goal>run</goal>
+                        </goals>
+                        <configuration>
+                            <target>
+                                <copy todir="${project.basedir}/../deploy/fleamgmt-web" overwrite="true">
+                                    <fileset dir="${project.build.directory}/fleamgmt-web-1.0.0"/>
+                                </copy>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>
