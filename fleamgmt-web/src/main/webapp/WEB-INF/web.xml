@@ -19,6 +19,24 @@
         <param-value>classpath*:applicationContext.xml</param-value>
     </context-param>
 
+    <!-- 静态资源与页面禁用强缓存，保证发布后浏览器能拿到最新脚本 -->
+    <filter>
+        <filter-name>NoCache</filter-name>
+        <filter-class>com.huazie.fleamgmt.web.filter.NoCacheFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>NoCache</filter-name>
+        <url-pattern>/resources/*</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCache</filter-name>
+        <url-pattern>/page/*</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCache</filter-name>
+        <url-pattern>*.html</url-pattern>
+    </filter-mapping>
+
     <!-- 自定义过滤器 -->
     <filter>
         <filter-name>FleaMgmt</filter-name>
