@@ -832,6 +832,49 @@ define(function (require, exports, module) {
         },
 
         /**
+         * 重新向服务端查询明细并就地刷新表格。
+         * <p> 表格以本地数据渲染，jqGrid 内置刷新只重绘内存数据，
+         * 故这里重新请求后通过 setGridParam + reloadGrid 更新，避免整表重建丢失筛选控件。
+         *
+         * @param conf 模块配置
+         */
+        reload: function (conf) {
+
+            request(ReqUrlMap.get(conf.dataUrl), {}, function (result) {
+
+                var rows = result.rows || [];
+
+                for (var i = 0; i < rows.length; i++) {
+                    rows[i].id = rows[i][conf.rowKey];
+                }
+
+                GridPage.allRows[conf.gridId] = rows;
+
+                var $grid = $("#" + conf.gridId);
+
+                $grid.jqGrid("setGridParam", {
+                    data: rows,
+                    page: 1,
+                    postData: {}
+                }).trigger("reloadGrid", [{page: 1}]);
+
+                GridPage.renderSummary(conf, result.summary || {});
+                GridPage.toggleTip(conf, rows.length);
+
+                if (rows.length > 0) {
+                    GridPage.autoSelecting = true;
+                    $grid.jqGrid("setSelection", rows[0].id, true);
+                    GridPage.autoSelecting = false;
+                }
+
+                // 数据与刷新前一致时界面无变化，给一条轻量提示明确告知已重新查询
+                Huazie.dialog.tips("info", "亲，刷新成功呦！", 1.5);
+
+            });
+
+        },
+
+        /**
          * 渲染顶部统计卡片
          *
          * @param conf    模块配置
@@ -1054,6 +1097,12 @@ define(function (require, exports, module) {
             // 分页栏仅保留刷新
             $grid.jqGrid("navGrid", "#" + conf.pagerId, {
                 edit: false, add: false, del: false, search: false, refresh: true, view: false
+            });
+
+            // 表格为本地数据渲染，jqGrid 内置刷新只重绘内存数据；
+            // 实测按钮 id 为 refresh_<表格id>，在此覆盖为重新请求服务端
+            $("#refresh_" + conf.gridId).off("click").on("click", function () {
+                GridPage.reload(conf);
             });
 
             // 有数据时默认选中首行：进入页面即为可用状态，不必先手动点行
@@ -1538,6 +1587,11 @@ define(function (require, exports, module) {
                     edit: false, add: false, del: false, search: false, refresh: true, view: false
                 });
 
+                // 主体表同为本地数据，覆盖默认刷新行为；按钮 id 为 refresh_<表格id>
+                $("#refresh_" + conf.ownerGridId).off("click").on("click", function () {
+                    AuthPage.reloadOwners(conf);
+                });
+
                 // 窄屏：主体表同样补关键字搜索（列筛选行在窄屏被 CSS 隐藏）
                 GridPage.attachMobileSearch({
                     gridId: conf.ownerGridId,
@@ -1548,6 +1602,43 @@ define(function (require, exports, module) {
                 if (rows.length > 0) {
                     $grid.jqGrid("setSelection", rows[0].id, true);
                 }
+
+            });
+
+        },
+
+        /**
+         * 重新请求授权主体列表并就地刷新。
+         * <p> 主体表同样以本地数据渲染，需重新请求服务端后更新表格，而不是使用内置刷新。
+         *
+         * @param conf 模块配置
+         */
+        reloadOwners: function (conf) {
+
+            request(ReqUrlMap.get(conf.ownerListUrl), {}, function (result) {
+
+                var rows = result.treeList || result.rows || [];
+
+                for (var i = 0; i < rows.length; i++) {
+                    rows[i].displayName = stripTags(rows[i].name);
+                }
+
+                GridPage.allRows[conf.ownerGridId] = rows;
+
+                var $grid = $("#" + conf.ownerGridId);
+
+                $grid.jqGrid("setGridParam", {
+                    data: rows,
+                    page: 1,
+                    postData: {}
+                }).trigger("reloadGrid", [{page: 1}]);
+
+                if (rows.length > 0) {
+                    $grid.jqGrid("setSelection", rows[0].id, true);
+                }
+
+                // 数据与刷新前一致时界面无变化，给一条轻量提示明确告知已重新查询
+                Huazie.dialog.tips("info", "亲，刷新成功呦！", 1.5);
 
             });
 
