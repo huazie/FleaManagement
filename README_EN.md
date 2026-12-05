@@ -23,13 +23,12 @@ FleaManagement ("Flea Housekeeper") is an admin management system built on [Flea
 |--------|-------------|
 | fleamgmt-config | Configuration module: JPA persistence units, Spring and other configurations |
 | fleamgmt-business | Business module: business implementation of the four authorization sub-modules (user / role / privilege / function) |
-| fleamgmt-struts2 | Struts2 interaction module |
 | fleamgmt-springmvc | SpringMVC interaction module |
 | fleamgmt-web | Front-end web module: admin pages based on Ace framework + jqGrid |
 
 ## Tech Stack
 
-- **Back-end**: [Flea Framework](https://github.com/huazie/flea-framework) (flea-auth / flea-db / flea-cache / flea-config) + Spring + Spring MVC / Struts2
+- **Back-end**: [Flea Framework](https://github.com/huazie/flea-framework) (flea-auth / flea-db / flea-cache / flea-config) + Spring + Spring MVC
 - **Persistence**: JPA (EclipseLink), with sharding support
 - **Cache**: flea-cache, supports MemCached and Redis simultaneously
 - **Front-end**: Ace Framework + Bootstrap + jQuery + jqGrid + FontAwesome

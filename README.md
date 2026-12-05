@@ -23,13 +23,12 @@
 |------|------|
 | fleamgmt-config | 配置模块：JPA 持久化单元、Spring 等各类配置 |
 | fleamgmt-business | 业务模块：用户、角色、权限、功能四大授权子模块的业务实现 |
-| fleamgmt-struts2 | Struts2 交互模块 |
 | fleamgmt-springmvc | SpringMVC 交互模块 |
 | fleamgmt-web | 前端 Web 模块：基于 Ace 框架 + jqGrid 的管理页面 |
 
 ## 技术栈
 
-- **后端**：[Flea Framework](https://github.com/huazie/flea-framework)（flea-auth / flea-db / flea-cache / flea-config）+ Spring + Spring MVC / Struts2
+- **后端**：[Flea Framework](https://github.com/huazie/flea-framework)（flea-auth / flea-db / flea-cache / flea-config）+ Spring + Spring MVC
 - **持久化**：JPA（EclipseLink），支持分库分表
 - **缓存**：flea-cache，支持同时接入 MemCached、Redis
 - **前端**：Ace Framework + Bootstrap + jQuery + jqGrid + FontAwesome

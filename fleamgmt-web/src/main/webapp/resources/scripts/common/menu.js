@@ -193,7 +193,38 @@ define(function (require, exports, module) {
         if (height < 200) {
             height = 200;
         }
-        $panes.find("> iframe").css("height", height + "px");
+        var cssHeight = height + "px";
+        // 高度未变化时不写回，避免 ResizeObserver 因自身写回触发无谓的重算循环
+        $panes.find("> iframe").each(function () {
+            if ($(this).css("height") !== cssHeight) {
+                $(this).css("height", cssHeight);
+            }
+        });
+    }
+
+    /**
+     * 布局变化守护：登录后 headerNav 模板异步重写导航区、徽章加载等都会改变 navbar 高度，
+     * 这类变化不触发 window resize，一次性测量的 iframe 高度会失配（底部露白或溢出）。
+     * ResizeObserver 监听 body 尺寸变化自动重新适配；不支持的旧浏览器保持原行为。
+     */
+    function watchLayoutRefit($ctx, inParent) {
+        var hostWindow = inParent ? parent.window : window;
+        if (typeof ResizeObserver === "undefined" || hostWindow.__fleaMenuFitRO) {
+            return;
+        }
+        var pending = false;
+        hostWindow.__fleaMenuFitRO = new ResizeObserver(function () {
+            if (pending) {
+                return;
+            }
+            pending = true;
+            // 合并同一帧内的多次布局变化，动画期间不逐帧重算
+            setTimeout(function () {
+                pending = false;
+                fitMenuHeight($ctx, inParent);
+            }, 50);
+        });
+        hostWindow.__fleaMenuFitRO.observe(document.body);
     }
 
     /**
@@ -283,10 +314,26 @@ define(function (require, exports, module) {
             + '</li>');
 
         var src = ReqUrlMap.get("fleamgmtMenu") + menuCode;
-        $ctx.find("#menu-tab-content").append(
+        var $pane = $(
             '<div class="menu-tab-pane" data-code="' + menuCode + '">'
             + '<iframe id="' + menuCode + '" name="' + menuCode + '" src="' + src + '" frameborder="0" scrolling="yes"></iframe>'
             + '</div>');
+        // 子页面白色内容区铺满 iframe 视口：短内容页面（如控制台）底部不再露出模板灰底。
+        // load 事件在 iframe 每次文档加载后触发，跨文档持续生效；about:blank 等无 body 文档自动跳过
+        $pane.find("> iframe").on("load.menuPageFill", function () {
+            try {
+                var doc = this.contentDocument;
+                if (doc && doc.body && doc.head && !doc.getElementById("__fleaPageFillStyle")) {
+                    var style = doc.createElement("style");
+                    style.id = "__fleaPageFillStyle";
+                    style.textContent = ".page-content{min-height:100vh;}";
+                    doc.head.appendChild(style);
+                }
+            } catch (e) {
+                // 跨域等无法访问子文档的场景忽略
+            }
+        });
+        $ctx.find("#menu-tab-content").append($pane);
 
         activateTab($ctx, menuCode, inParent);
     }
@@ -329,6 +376,8 @@ define(function (require, exports, module) {
         $(win).on("resize.menuHeight", function () {
             fitMenuHeight($ctx, inParent);
         });
+        // 导航区模板异步加载等布局变化不触发 resize，用 ResizeObserver 兜底重新适配
+        watchLayoutRefit($ctx, inParent);
 
         // 点击标签标题：激活对应标签
         $list.on("click", "> li > a", function () {
