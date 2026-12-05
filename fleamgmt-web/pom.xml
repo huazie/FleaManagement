@@ -124,13 +124,6 @@
             <artifactId>mysql-connector-java</artifactId>
         </dependency>
 
-        <!-- FLEA MANAGEMENT STRUTS2 -->
-        <dependency>
-            <groupId>${parent.groupId}</groupId>
-            <artifactId>fleamgmt-struts2</artifactId>
-            <version>${parent.version}</version>
-        </dependency>
-
         <!-- FLEA MANAGEMENT SPRING MVC-->
         <dependency>
             <groupId>${parent.groupId}</groupId>
