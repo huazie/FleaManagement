@@ -119,6 +119,10 @@ public interface FleamgmtConstants {
          * <p> 其他操作情况 </p>
          */
         String RETURN_CODE_X = "X";
+        /**
+         * <p> 初始化失败（区别于 Y/N，如 Session 异步初始化） </p>
+         */
+        String RETURN_CODE_F = "F";
     }
 
     /**
