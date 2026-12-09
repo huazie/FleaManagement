@@ -5,6 +5,7 @@ import com.huazie.fleaframework.auth.common.pojo.user.login.FleaUserLoginPOJO;
 import com.huazie.fleaframework.auth.common.service.interfaces.IFleaUserModuleSV;
 import com.huazie.fleaframework.auth.util.FleaAuthAsyncTask;
 import com.huazie.fleaframework.auth.util.FleaAuthLogger;
+import com.huazie.fleaframework.auth.util.FleaMenuTree;
 import com.huazie.fleaframework.common.FleaSessionManager;
 import com.huazie.fleaframework.common.IFleaUser;
 import com.huazie.fleaframework.common.exceptions.CommonException;
@@ -50,8 +51,11 @@ public class FleamgmtLoginController extends BusinessController {
     /** 初始化失败 */
     private static final String SESSION_INIT_STATE_FAILED = "2";
 
-    /** checkSession 返回码：初始化失败（区别于 Y/N） */
-    private static final String RETURN_CODE_FAILED = "F";
+    /** 初始化开始时间戳 key：供 checkSession 识别卡死的进行中状态 */
+    private static final String SESSION_INIT_STARTED_KEY = "FLEAMGMT_SESSION_INIT_STARTED";
+
+    /** 初始化进行中超时阈值（毫秒）：超时视为框架异步任务已失败，自愈为失败状态 */
+    private static final long INIT_TIMEOUT_MILLIS = 60 * 1000L;
 
     private IFleaUserModuleSV fleaUserModuleSV;
 
@@ -69,6 +73,7 @@ public class FleamgmtLoginController extends BusinessController {
 
         // 标记异步初始化开始，供 checkSession 识别进行中状态
         session.setAttribute(SESSION_INIT_STATE_KEY, SESSION_INIT_STATE_DOING);
+        session.setAttribute(SESSION_INIT_STARTED_KEY, System.currentTimeMillis());
 
         // 异步初始化用户信息（含菜单等耗时数据）
         // 通过 FleaUserImplObjectFactory 回调，在异步任务完成后将用户信息写入 Session
@@ -114,7 +119,13 @@ public class FleamgmtLoginController extends BusinessController {
             result.setRetMess("用户Session初始化完成");
         } else if (SESSION_INIT_STATE_FAILED.equals(state)) {
             // 异步初始化失败
-            result.setRetCode(RETURN_CODE_FAILED);
+            result.setRetCode(FleamgmtConstants.ReturnCodeConstants.RETURN_CODE_F);
+            result.setRetMess("用户Session初始化失败，请重新登录");
+        } else if (SESSION_INIT_STATE_DOING.equals(state) && initTimeout(session)) {
+            // 进行中超时：框架异步任务失败前不会回调，状态永远停在 DOING，这里自愈为失败
+            // 并清除框架可能残留的半套用户数据，避免过滤器放行坏 Session
+            cleanupInitSession(session);
+            result.setRetCode(FleamgmtConstants.ReturnCodeConstants.RETURN_CODE_F);
             result.setRetMess("用户Session初始化失败，请重新登录");
         } else {
             // 尚未完成（状态缺失视为进行中，兼容服务重启等场景）
@@ -126,6 +137,33 @@ public class FleamgmtLoginController extends BusinessController {
     }
 
     /**
+     * <p> 初始化是否已超时 </p>
+     *
+     * @param session HttpSession对象
+     * @return true=进行中已超过 {@link #INIT_TIMEOUT_MILLIS}
+     * @since 1.0.0
+     */
+    private boolean initTimeout(HttpSession session) {
+        Object started = session.getAttribute(SESSION_INIT_STARTED_KEY);
+        // 无开始时间戳（如服务重启后的旧会话）不判定超时，走前端轮询超时兜底
+        return started instanceof Long && System.currentTimeMillis() - (Long) started > INIT_TIMEOUT_MILLIS;
+    }
+
+    /**
+     * <p> 清除初始化相关的 Session 数据 </p>
+     *
+     * <p> 失败自愈时调用：移除进行中标记、开始时间戳，以及框架异步任务可能已写入的半套用户数据 </p>
+     *
+     * @param session HttpSession对象
+     * @since 1.0.0
+     */
+    private void cleanupInitSession(HttpSession session) {
+        session.setAttribute(SESSION_INIT_STATE_KEY, SESSION_INIT_STATE_FAILED);
+        session.removeAttribute(SESSION_INIT_STARTED_KEY);
+        session.removeAttribute(FleaRequestUtil.getUserSessionKey());
+    }
+
+    /**
      * <p> 初始化用户Session信息 </p>
      *
      * @param session   HttpSession对象
@@ -133,6 +171,19 @@ public class FleamgmtLoginController extends BusinessController {
      * @since 1.0.0
      */
     private void initFleaUserSession(HttpSession session, IFleaUser fleaUser) {
+        try {
+            // 完整性校验：菜单树缺失或结构损坏（如构建窗口期缓存数据异常导致的坏节点）
+            // 都不能写入 Session，否则首页 getUserSession 将持续 NPE
+            FleaMenuTree menuTree = fleaUser.get(FleaMenuTree.MENU_TREE, FleaMenuTree.class);
+            menuTree.toMapList(false);
+        } catch (Exception e) {
+            // 校验失败：标记初始化失败，不写入用户数据，前端轮询会收到 F 并引导重新登录
+            cleanupInitSession(session);
+            if (LOGGER.isErrorEnabled()) {
+                LOGGER.error("User data is incomplete or corrupted, init rollback", e);
+            }
+            return;
+        }
         try {
             // 将用户的信息写入到session中,并在跳转到主界面获取这个用户的信息
             // 这是用户的浏览器与web服务器建立的一次会话,会话结束后,该信息也就消失了

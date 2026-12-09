@@ -84,8 +84,8 @@ define(function (require, exports, module) {
 
     // 轮询等待 Session 初始化完成
     function waitForSessionAndRedirect($btn) {
-        var maxRetry = 10;  // 最多重试10次
-        var retryInterval = 500;  // 每次间隔500ms
+        var maxRetry = 60;  // 最多重试60次（服务重启后首轮初始化含缓存预热，可能超过30秒）
+        var retryInterval = 1000;  // 每次间隔1000ms
         var retryCount = 0;
 
         function doCheck() {

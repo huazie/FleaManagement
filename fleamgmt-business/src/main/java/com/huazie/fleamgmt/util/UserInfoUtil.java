@@ -48,7 +48,8 @@ public class UserInfoUtil {
                 LOGGER.error("获取用户Session异常：\n", e);
             }
             userInfo.setRetCode(FleamgmtConstants.ReturnCodeConstants.RETURN_CODE_N);
-            userInfo.setRetMess("获取用户Session异常：" + e.getMessage());
+            // NPE 等无消息的异常多为用户数据不完整（如菜单树缺失/损坏），给出可行动的提示
+            userInfo.setRetMess("获取用户Session异常：" + (e.getMessage() == null ? "用户信息不完整，请重新登录" : e.getMessage()));
         }
 
         return userInfo;
