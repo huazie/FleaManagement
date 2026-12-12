@@ -37,6 +37,23 @@ jobs:
           java-version: '8'
           cache: maven
 
+      # Maven Central 对 runner IP 限流（429）导致 BOM 解析失败，配置阿里云镜像
+      - name: Configure Aliyun Maven mirror
+        run: |
+          mkdir -p ~/.m2
+          cat > ~/.m2/settings.xml <<'EOF'
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+            <mirrors>
+              <mirror>
+                <id>aliyunmaven</id>
+                <mirrorOf>central</mirrorOf>
+                <name>Aliyun Maven Public</name>
+                <url>https://maven.aliyun.com/repository/public</url>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+
       # flea-framework 2.0.0 尚未发布到 Maven Central,先从 dev 分支安装到本地仓库
       - name: Install Flea Framework (dev branch)
         run: |
