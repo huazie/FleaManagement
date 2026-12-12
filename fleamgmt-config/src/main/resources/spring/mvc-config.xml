@@ -16,6 +16,14 @@
         注意：如果没有annotation-driven，resources元素会阻止任意控制器被调用。若不需要使用resources，则不需要annotation-driven
      -->
     <mvc:annotation-driven/>
+
+    <!-- 接口级操作权限校验：/business 业务接口按叶子菜单授权放行，未登记 action 一律拒绝 -->
+    <mvc:interceptors>
+        <mvc:interceptor>
+            <mvc:mapping path="/business/**"/>
+            <bean class="com.huazie.fleamgmt.springmvc.common.AuthzInterceptor"/>
+        </mvc:interceptor>
+    </mvc:interceptors>
     <!-- 静态资源需要单独处理，不走Dispatcher Servlet -->
     <mvc:resources mapping="/css/**" location="/**/css/"/>
     <mvc:resources mapping="/js/**" location="/**/js/"/>
