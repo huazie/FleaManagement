@@ -34,6 +34,10 @@
     </filter-mapping>
     <filter-mapping>
         <filter-name>NoCache</filter-name>
+        <url-pattern>/login</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>NoCache</filter-name>
         <url-pattern>*.html</url-pattern>
     </filter-mapping>
 

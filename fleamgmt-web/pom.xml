@@ -82,6 +82,11 @@
                                 <replace token="__BUILD_ID__" value="${static.resource.version}" encoding="UTF-8">
                                     <fileset dir="${project.build.directory}/generated-webapp" includes="**/*.html"/>
                                 </replace>
+
+                                <!-- 登录页 forward 副本：WEB-INF 下不可经 URL 直接访问，
+                                     避免 /login 路由与静态 /login.html 相互触发造成 forward 死循环 -->
+                                <copy file="${project.build.directory}/generated-webapp/login.html"
+                                      todir="${project.build.directory}/generated-webapp/WEB-INF/views"/>
                             </target>
                         </configuration>
                     </execution>
