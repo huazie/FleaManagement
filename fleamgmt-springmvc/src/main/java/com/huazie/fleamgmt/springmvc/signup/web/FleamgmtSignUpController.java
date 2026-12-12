@@ -39,7 +39,9 @@ public class FleamgmtSignUpController extends BusinessController {
 
         OutputCommonData result = new OutputCommonData();
 
-        fleaUserModuleSV.register(fleaUserRegisterPOJO); // 默认注册用户状态为 3:待审核
+        // 保持框架默认：注册账户状态为 3:待审核，由管理员审核通过后启用（审核接口见 #38）
+
+        fleaUserModuleSV.register(fleaUserRegisterPOJO);
 
         result.setRetCode(FleamgmtConstants.ReturnCodeConstants.RETURN_CODE_Y);
         result.setRetMess("亲，恭喜您注册成功呦");

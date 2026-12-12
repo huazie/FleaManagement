@@ -6,6 +6,7 @@ import com.huazie.fleaframework.auth.common.service.interfaces.IFleaUserModuleSV
 import com.huazie.fleaframework.auth.util.FleaAuthAsyncTask;
 import com.huazie.fleaframework.auth.util.FleaAuthLogger;
 import com.huazie.fleaframework.auth.util.FleaMenuTree;
+import com.huazie.fleaframework.auth.common.UserStateEnum;
 import com.huazie.fleaframework.common.FleaSessionManager;
 import com.huazie.fleaframework.common.IFleaUser;
 import com.huazie.fleaframework.common.exceptions.CommonException;
@@ -70,6 +71,20 @@ public class FleamgmtLoginController extends BusinessController {
 
         // 用户登录验证
         FleaAccount fleaAccount = fleaUserModuleSV.login(fleaUserLoginPOJO);
+
+        // 账户状态校验：密码正确但非正常状态（待审核/禁用）的账号直接拒绝，
+        // 不进入初始化流程（框架初始化只认正常状态账号，放行会导致 Session 初始化卡死）
+        Integer accountState = fleaAccount.getAccountState();
+        if (accountState == null || accountState != UserStateEnum.IN_USE.getState()) {
+            OutputCommonData denied = new OutputCommonData();
+            denied.setRetCode(FleamgmtConstants.ReturnCodeConstants.RETURN_CODE_N);
+            if (accountState != null && accountState == UserStateEnum.IN_AUDITING.getState()) {
+                denied.setRetMess("亲，您的账号待审核，请等待管理员审核通过后再登录呦");
+            } else {
+                denied.setRetMess("亲，您的账号已被禁用，请联系管理员");
+            }
+            return denied;
+        }
 
         // 标记异步初始化开始，供 checkSession 识别进行中状态
         session.setAttribute(SESSION_INIT_STATE_KEY, SESSION_INIT_STATE_DOING);
