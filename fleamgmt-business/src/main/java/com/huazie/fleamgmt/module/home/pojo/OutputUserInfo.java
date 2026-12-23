@@ -20,6 +20,8 @@ public class OutputUserInfo extends OutputCommonData {
 
     private List<Map<String,Object>> menuList; // 菜单列表
 
+    private String token; // CSRF 防护令牌
+
     public Map<String, Object> getUserInfo() {
         return userInfo;
     }
@@ -34,5 +36,13 @@ public class OutputUserInfo extends OutputCommonData {
 
     public void setMenuList(List<Map<String, Object>> menuList) {
         this.menuList = menuList;
+    }
+
+    public String getToken() {
+        return token;
+    }
+
+    public void setToken(String token) {
+        this.token = token;
     }
 }

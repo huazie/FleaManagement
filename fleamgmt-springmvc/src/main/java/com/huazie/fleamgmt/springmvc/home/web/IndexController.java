@@ -43,18 +43,27 @@ public class IndexController extends BusinessController {
     /**
      * <p> 获取用户信息 </p>
      *
+     * @param httpSession HttpSession对象
      * @return 用户信息
      * @since 1.0.0
      */
     @RequestMapping("fleamgmtIndex!getUserSession.flea")
     @ResponseBody
-    public OutputUserInfo getUserSession() {
+    public OutputUserInfo getUserSession(HttpSession httpSession) {
 
         if (LOGGER.isDebugEnabled()) {
             LOGGER.debug("Start");
         }
 
         OutputUserInfo userInfo = UserInfoUtil.getUserInfo();
+
+        // 同步下发 CSRF 防护令牌：前端本地存储丢失时随会话恢复
+        if (FleamgmtConstants.ReturnCodeConstants.RETURN_CODE_Y.equals(userInfo.getRetCode())) {
+            Object token = httpSession.getAttribute(FleamgmtConstants.SessionConstants.SESSION_CSRF_TOKEN);
+            if (token instanceof String) {
+                userInfo.setToken((String) token);
+            }
+        }
 
         if (LOGGER.isDebugEnabled()) {
             LOGGER.debug("OutputUserInfo = {}", userInfo);

@@ -63,6 +63,10 @@ define(function (require, exports, module) {
                 var result = data;
                 if (status) {
                     if (result.retCode === "Y") {
+                        // 持久化 CSRF 防护令牌，后续请求统一携带
+                        if (result.token) {
+                            try { window.localStorage.setItem("X-CSRF-Token", result.token); } catch (e) { /* 本地存储不可用时忽略 */ }
+                        }
                         Huazie.dialog.tips("info", result.retMess, 1);
                         // 不恢复按钮，保持禁用状态并显示跳转中，直到真正跳转
                         $thiz.addClass("disabled").html(Huazie.msg.btnText("key fa-lg", "正在跳转..."));

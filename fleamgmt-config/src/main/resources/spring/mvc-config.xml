@@ -21,6 +21,10 @@
     <mvc:interceptors>
         <mvc:interceptor>
             <mvc:mapping path="/business/**"/>
+            <bean class="com.huazie.fleamgmt.springmvc.common.CsrfInterceptor"/>
+        </mvc:interceptor>
+        <mvc:interceptor>
+            <mvc:mapping path="/business/**"/>
             <bean class="com.huazie.fleamgmt.springmvc.common.AuthzInterceptor"/>
         </mvc:interceptor>
     </mvc:interceptors>
