@@ -29,6 +29,7 @@ import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * <p> 登录Controller </p>
@@ -62,6 +63,18 @@ public class FleamgmtLoginController extends BusinessController {
 
     private IFleaUserModuleSV fleaUserModuleSV;
 
+    /** 登录失败计数表：key=账号，value=[失败次数, 锁定截止时间戳, 最近失败时间戳]（单机内存实现） */
+    private static final ConcurrentHashMap<String, long[]> LOGIN_FAIL_COUNTS = new ConcurrentHashMap<>();
+
+    /** 最大连续失败次数，达到后临时锁定 */
+    private static final int MAX_FAIL_COUNT = 5;
+
+    /** 锁定时长（毫秒）：10 分钟 */
+    private static final long LOCK_MILLIS = 10 * 60 * 1000L;
+
+    /** 失败计数重置窗口（毫秒）：30 分钟无失败尝试则清零 */
+    private static final long RESET_MILLIS = 30 * 60 * 1000L;
+
     @Resource(name = "fleaUserModuleSV")
     public void setFleaUserModuleSV(IFleaUserModuleSV fleaUserModuleSV) {
         this.fleaUserModuleSV = fleaUserModuleSV;
@@ -72,9 +85,43 @@ public class FleamgmtLoginController extends BusinessController {
     public OutputUserInfo login(FleaUserLoginPOJO fleaUserLoginPOJO, HttpServletRequest request, final HttpSession session) throws CommonException {
 
         OutputUserInfo result = new OutputUserInfo();
+        String accountCode = fleaUserLoginPOJO.getAccountCode();
+        long now = System.currentTimeMillis();
 
-        // 用户登录验证
-        FleaAccount fleaAccount = fleaUserModuleSV.login(fleaUserLoginPOJO);
+        // 锁定检查：连续失败达到上限的账号，锁定期内直接拒绝
+        long[] failState = accountCode == null ? null : LOGIN_FAIL_COUNTS.get(accountCode);
+        if (failState != null && failState[1] > now) {
+            long remainMinutes = (failState[1] - now) / (60 * 1000L) + 1;
+            result.setRetCode(FleamgmtConstants.ReturnCodeConstants.RETURN_CODE_N);
+            result.setRetMess("登录失败次数过多，账号已临时锁定，请约 " + remainMinutes + " 分钟后再试");
+            return result;
+        }
+
+        FleaAccount fleaAccount;
+        try {
+            // 用户登录验证
+            fleaAccount = fleaUserModuleSV.login(fleaUserLoginPOJO);
+        } catch (CommonException e) {
+            // 登录失败：累计失败次数，达到上限则锁定
+            if (accountCode != null) {
+                recordLoginFail(accountCode, now);
+                long[] state = LOGIN_FAIL_COUNTS.get(accountCode);
+                if (state[1] > now) {
+                    result.setRetCode(FleamgmtConstants.ReturnCodeConstants.RETURN_CODE_N);
+                    result.setRetMess("登录失败次数过多，账号已锁定 10 分钟，请稍后再试");
+                    return result;
+                }
+                result.setRetCode(FleamgmtConstants.ReturnCodeConstants.RETURN_CODE_N);
+                result.setRetMess(e.getMessage() + "（还可尝试 " + (MAX_FAIL_COUNT - (int) state[0]) + " 次）");
+                return result;
+            }
+            throw e;
+        }
+
+        // 登录成功：清除该账号的失败计数
+        if (accountCode != null) {
+            LOGIN_FAIL_COUNTS.remove(accountCode);
+        }
 
         // 账户状态校验：密码正确但非正常状态（待审核/禁用）的账号直接拒绝，
         // 不进入初始化流程（框架初始化只认正常状态账号，放行会导致 Session 初始化卡死）
@@ -116,6 +163,27 @@ public class FleamgmtLoginController extends BusinessController {
         result.setToken(csrfToken);
 
         return result;
+    }
+
+    /**
+     * <p> 记录一次登录失败 </p>
+     *
+     * <p> 超过重置窗口的失败计数先归零；累计达到 {@link #MAX_FAIL_COUNT} 时设置锁定截止时间 </p>
+     *
+     * @param accountCode 账号
+     * @param now         当前时间戳
+     * @since 1.0.0
+     */
+    private void recordLoginFail(String accountCode, long now) {
+        // 用同步块保证失败计数的读改写原子性
+        synchronized (LOGIN_FAIL_COUNTS) {
+            long[] old = LOGIN_FAIL_COUNTS.get(accountCode);
+            // 重置窗口内的失败延续计数，否则归零重计
+            long count = (old != null && old[2] > 0 && now - old[2] <= RESET_MILLIS) ? old[0] : 0;
+            count++;
+            long lockUntil = count >= MAX_FAIL_COUNT ? now + LOCK_MILLIS : 0L;
+            LOGIN_FAIL_COUNTS.put(accountCode, new long[]{count, lockUntil, now});
+        }
     }
 
     /**
