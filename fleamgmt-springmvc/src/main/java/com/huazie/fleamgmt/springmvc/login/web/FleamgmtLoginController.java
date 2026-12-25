@@ -17,6 +17,7 @@ import com.huazie.fleaframework.core.request.FleaRequestUtil;
 import com.huazie.fleaframework.jersey.common.FleaJerseyConfig;
 import com.huazie.fleaframework.jersey.common.FleaUserImplObjectFactory;
 import com.huazie.fleamgmt.constant.FleamgmtConstants;
+import com.huazie.fleamgmt.module.home.pojo.OutputUserInfo;
 import com.huazie.fleamgmt.springmvc.base.web.BusinessController;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -27,6 +28,7 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpSession;
+import java.util.UUID;
 
 /**
  * <p> 登录Controller </p>
@@ -67,7 +69,9 @@ public class FleamgmtLoginController extends BusinessController {
 
     @PostMapping("fleamgmtLogin!login.flea")
     @ResponseBody
-    public OutputCommonData login(FleaUserLoginPOJO fleaUserLoginPOJO, HttpServletRequest request, final HttpSession session) throws CommonException {
+    public OutputUserInfo login(FleaUserLoginPOJO fleaUserLoginPOJO, HttpServletRequest request, final HttpSession session) throws CommonException {
+
+        OutputUserInfo result = new OutputUserInfo();
 
         // 用户登录验证
         FleaAccount fleaAccount = fleaUserModuleSV.login(fleaUserLoginPOJO);
@@ -76,14 +80,13 @@ public class FleamgmtLoginController extends BusinessController {
         // 不进入初始化流程（框架初始化只认正常状态账号，放行会导致 Session 初始化卡死）
         Integer accountState = fleaAccount.getAccountState();
         if (accountState == null || accountState != UserStateEnum.IN_USE.getState()) {
-            OutputCommonData denied = new OutputCommonData();
-            denied.setRetCode(FleamgmtConstants.ReturnCodeConstants.RETURN_CODE_N);
+            result.setRetCode(FleamgmtConstants.ReturnCodeConstants.RETURN_CODE_N);
             if (accountState != null && accountState == UserStateEnum.IN_AUDITING.getState()) {
-                denied.setRetMess("亲，您的账号待审核，请等待管理员审核通过后再登录呦");
+                result.setRetMess("亲，您的账号待审核，请等待管理员审核通过后再登录呦");
             } else {
-                denied.setRetMess("亲，您的账号已被禁用，请联系管理员");
+                result.setRetMess("亲，您的账号已被禁用，请联系管理员");
             }
-            return denied;
+            return result;
         }
 
         // 标记异步初始化开始，供 checkSession 识别进行中状态
@@ -104,9 +107,13 @@ public class FleamgmtLoginController extends BusinessController {
         // 记录登陆日志 (异步)
         FleaAuthLogger.asyncSaveLoginLog(fleaUserModuleSV, fleaAccount.getAccountId(), request);
 
-        OutputCommonData result = new OutputCommonData();
+        // 生成 CSRF 防护令牌：写入 Session 供拦截器比对，同时下发前端持久化携带
+        String csrfToken = UUID.randomUUID().toString().replace("-", "");
+        session.setAttribute(FleamgmtConstants.SessionConstants.SESSION_CSRF_TOKEN, csrfToken);
+
         result.setRetCode(FleamgmtConstants.ReturnCodeConstants.RETURN_CODE_Y);
         result.setRetMess("亲，恭喜您登录成功呦");
+        result.setToken(csrfToken);
 
         return result;
     }

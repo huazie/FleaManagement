@@ -191,6 +191,13 @@ Huazie.ajax = {
         var _self = Huazie.ajax;
         var _async = !sync;
         var _cache = (dataType === _self.dataType.HTML);//如果是html数据类型，就采用缓存方式加载
+        // CSRF 防护令牌：登录成功后持久化在本地，所有请求统一携带，供服务端 CsrfInterceptor 校验
+        var _csrfToken = "";
+        try {
+            _csrfToken = window.localStorage ? (window.localStorage.getItem("X-CSRF-Token") || "") : "";
+        } catch (e) {
+            // 本地存储不可用时退化为无令牌，由服务端拒绝并引导重新登录
+        }
         $.ajax({
             url: url,
             type: reqMode,
@@ -198,6 +205,7 @@ Huazie.ajax = {
             cache: _cache,
             dataType: dataType,
             async: _async,
+            headers: {"X-CSRF-Token": _csrfToken},
             timeout: _self.DEFAULT_TIME_OUT,
             beforeSend: function (xhr) { // 参数为XMLHttpRequest
                 xhr.overrideMimeType("text/plain; charset=utf-8");

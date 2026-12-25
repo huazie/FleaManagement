@@ -43,6 +43,10 @@ public interface FleamgmtConstants {
          * <p> 一次会话中用户上传文件的集合 </p>
          */
         String SESSION_UPLOAD_FILES = "UploadFiles";
+        /**
+         * <p> CSRF 防护令牌（登录成功时生成，CsrfInterceptor 校验用） </p>
+         */
+        String SESSION_CSRF_TOKEN = "FleaMgmtCsrfToken";
     }
 
     /**
